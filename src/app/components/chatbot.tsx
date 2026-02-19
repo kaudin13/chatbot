@@ -32,6 +32,7 @@ interface FormData {
   timeline: string;
   firstName: string;
   lastName: string;
+  email: string;
   phone: string;
   whatsapp: string;
   city: string;
@@ -119,7 +120,7 @@ const translations = {
 
 export function ChatBot() {
   const [isOpen, setIsOpen] = useState(false);
-  const [currentStep, setCurrentStep] = useState<ChatStep>('welcome');
+  const [stepIndex, setStepIndex] = useState(0);
   const [isTyping, setIsTyping] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -135,6 +136,7 @@ export function ChatBot() {
     timeline: '',
     firstName: '',
     lastName: '',
+    email: '',
     phone: '',
     whatsapp: '',
     city: '',
@@ -157,7 +159,8 @@ export function ChatBot() {
     'thankyou',
   ];
 
-  const currentStepIndex = steps.indexOf(currentStep);
+  const currentStep = steps[stepIndex];
+  const currentStepIndex = stepIndex;
   const progress = ((currentStepIndex + 1) / steps.length) * 100;
 
   const toggleLanguage = () => {
@@ -181,10 +184,13 @@ export function ChatBot() {
   };
 
   const moveToNextStep = () => {
-    const currentIndex = steps.indexOf(currentStep);
-    if (currentIndex < steps.length - 1) {
-      setCurrentStep(steps[currentIndex + 1]);
+    if (stepIndex < steps.length - 1) {
+      setStepIndex((s) => s + 1);
     }
+  };
+
+  const handleBack = () => {
+    if (stepIndex > 0) setStepIndex((s) => s - 1);
   };
 
   const handleContactSubmit = (e: React.FormEvent) => {
@@ -192,6 +198,14 @@ export function ChatBot() {
     // Show loading
     setIsSubmitting(true);
     setSubmitError(null);
+    // Basic email validation
+    const email = formData.email?.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email || !emailRegex.test(email)) {
+      setIsSubmitting(false);
+      setSubmitError(formData.language === 'de' ? 'Ungültige E-Mail-Adresse' : 'Invalid email address');
+      return;
+    }
 
     // Prepare payload mapping exactly to Frappe fields
     const langMap: Record<string, string> = {
@@ -202,7 +216,7 @@ export function ChatBot() {
     const payload = {
       first_name: formData.firstName,
       last_name: formData.lastName,
-      email_id: '',
+      email_id: formData.email,
       mobile_no: formData.phone,
       whatsapp_no: formData.whatsapp,
       country: formData.country,
@@ -221,7 +235,8 @@ export function ChatBot() {
     createLead(payload)
       .then(() => {
         setIsSubmitting(false);
-        setCurrentStep('thankyou');
+        const thankIdx = steps.indexOf('thankyou');
+        if (thankIdx >= 0) setStepIndex(thankIdx);
       })
       .catch((err: any) => {
         setIsSubmitting(false);
@@ -407,6 +422,14 @@ export function ChatBot() {
                 required
               />
               <input
+                type="email"
+                placeholder={formData.language === 'de' ? 'E-Mail' : 'Email'}
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50 focus:border-[#D4AF37] transition-all text-sm"
+                required
+              />
+              <input
                 type="tel"
                 placeholder={t.phone}
                 value={formData.phone}
@@ -440,7 +463,7 @@ export function ChatBot() {
               <button
                 type="submit"
                 className="w-full px-6 py-3 bg-[#D4AF37] text-[#5A5A5A] rounded-lg hover:bg-[#C9A12C] transition-all duration-300 shadow-md hover:shadow-lg flex items-center justify-center gap-2 font-medium"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !(formData.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email))}
               >
                 {isSubmitting ? (formData.language === 'de' ? 'Sende...' : 'Sending...') : t.submit}
                 <Send className="w-4 h-4" />
@@ -537,6 +560,15 @@ export function ChatBot() {
                 <p className="text-xs text-gray-300">Online</p>
               </div>
               
+              <button
+                onClick={handleBack}
+                disabled={stepIndex === 0}
+                className="px-2 py-1 mr-2 bg-[#4A4A4A] hover:bg-[#3A3A3A] text-white text-xs rounded transition-colors flex items-center gap-1 disabled:opacity-50"
+                title={formData.language === 'de' ? 'Zurück' : 'Back'}
+              >
+                {formData.language === 'de' ? 'Zurück' : 'Back'}
+              </button>
+
               {/* Language Toggle */}
               <button
                 onClick={toggleLanguage}
